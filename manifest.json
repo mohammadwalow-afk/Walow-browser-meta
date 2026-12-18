@@ -1,0 +1,27 @@
+{
+  "name": "Walow Browser - متصفح الترجمة والدبلجة",
+  "short_name": "Walow Browser",
+  "description": "متصفح والو لتشغيل الفيديو مع الترجمة والدبلجة إلى العربية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f4f7",
+  "theme_color": "#ff6a00",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
