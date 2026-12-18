@@ -190,7 +190,7 @@ const response=await fetch(
 method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({
 contents:[{parts:parts}],
-generationConfig:{temperature:0.2,responseMimeType:'application/json'}
+generationConfig:{temperature:0.2,responseMimeType:'application/json',maxOutputTokens:65536}
 })
 });
 const data=await response.json();
