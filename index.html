@@ -1,1 +1,172 @@
-
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walow Browser</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0066ff">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#eef3fb;color:#10233f}
+header{background:linear-gradient(135deg,#0057ff,#00a2ff);color:#fff;padding:22px 16px;text-align:center}
+.logo{font-size:34px;font-weight:900}.logo span{color:#ff2222}
+.search{display:flex;gap:8px;max-width:640px;margin:14px auto 0}
+input,select,textarea{width:100%;padding:13px;border:1px solid #c9d8f2;border-radius:14px;font-size:16px;background:#fff}
+button{border:0;border-radius:14px;padding:13px 16px;background:#0066ff;color:#fff;font-weight:800;font-size:15px}
+button.red{background:#e60000}button.ghost{background:#e3edff;color:#0057d9}
+main{max-width:760px;margin:auto;padding:16px 14px 92px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.card{background:#fff;border-radius:18px;padding:16px 8px;text-align:center;box-shadow:0 3px 14px #003c8c14;cursor:pointer}
+.card b{display:block;margin-top:6px;font-size:14px}.ico{font-size:28px}
+section{background:#fff;border-radius:20px;padding:16px;margin-top:16px;box-shadow:0 3px 14px #003c8c14}
+h2{margin:0 0 12px}.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
+video,iframe{width:100%;aspect-ratio:16/9;background:#000;border:0;border-radius:16px}
+#subtitle{min-height:52px;background:#10233f;color:#fff;border-radius:14px;padding:12px;text-align:center;font-size:19px;line-height:1.6;margin-top:10px}
+label{font-weight:700;display:block;margin:12px 0 6px}
+nav{position:fixed;bottom:0;right:0;left:0;background:#fff;display:flex;justify-content:space-around;padding:10px;border-top:1px solid #dbe6f7}
+nav button{background:none;color:#335;font-size:13px}.hidden{display:none}
+.note{font-size:13px;color:#5b6f8d;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">Walow <span>▶</span> Browser</div>
+<div>متصفح الترجمة والدبلجة إلى العربية</div>
+<form class="search" id="searchForm">
+<input id="searchInput" placeholder="ابحث أو اكتب رابط موقع">
+<button>بحث</button>
+</form>
+</header>
+<main>
+<div class="grid">
+<div class="card" onclick="openSite('https://www.youtube.com')"><div class="ico">▶️</div><b>YouTube</b></div>
+<div class="card" onclick="openSite('https://www.google.com')"><div class="ico">🔎</div><b>Google</b></div>
+<div class="card" onclick="openSite('https://www.facebook.com')"><div class="ico">👍</div><b>Facebook</b></div>
+<div class="card" onclick="showPlayer()"><div class="ico">🎙️</div><b>دبلجة</b></div>
+</div>
+<section id="playerSection">
+<h2>🎬 مشغل الترجمة والدبلجة</h2>
+<label>رابط يوتيوب</label>
+<div class="row">
+<input id="youtubeInput" placeholder="الصق رابط يوتيوب هنا">
+<button class="red" onclick="playYoutube()">تشغيل</button>
+</div>
+<label>أو فيديو من هاتفك</label>
+<input type="file" id="fileInput" accept="video/*">
+<div style="height:12px"></div>
+<video id="video" controls playsinline class="hidden"></video>
+<iframe id="youtubeFrame" class="hidden" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>
+<div id="subtitle">الترجمة العربية ستظهر هنا</div>
+<label>لغة الفيديو</label>
+<select id="langSelect">
+<option value="en">الإنجليزية</option><option value="fr">الفرنسية</option>
+<option value="de">الألمانية</option><option value="es">الإسبانية</option>
+<option value="tr">التركية</option><option value="ru">الروسية</option>
+<option value="zh">الصينية</option><option value="hi">الهندية</option>
+<option value="fa">الفارسية</option><option value="ku">الكردية</option>
+</select>
+<label>نص الترجمة أو ملف SRT / VTT</label>
+<textarea id="sourceText" rows="4" placeholder="الصق جمل الترجمة هنا، كل جملة في سطر"></textarea>
+<input type="file" id="subtitleFile" accept=".srt,.vtt,.txt">
+<div class="row">
+<button onclick="translateText()">ترجم إلى العربية</button>
+<button class="red" onclick="speakArabic()">🎙️ دبلجة صوتية</button>
+<button class="ghost" onclick="stopSpeak()">إيقاف</button>
+</div>
+<p class="note">الدبلجة تقرأ الترجمة العربية بصوت الجهاز، ونخفض صوت فيديو الهاتف أثناء القراءة.</p>
+</section>
+<section>
+<h2>🕘 مؤخرا</h2>
+<div id="historyList" class="note">لا يوجد شيء بعد</div>
+</section>
+</main>
+<nav>
+<button onclick="window.scrollTo({top:0,behavior:'smooth'})">🏠<br>رئيسية</button>
+<button onclick="showPlayer()">🎙️<br>دبلجة</button>
+<button onclick="openSite('https://www.youtube.com')">▶️<br>يوتيوب</button>
+<button onclick="history.back()">↩️<br>رجوع</button>
+</nav>
+<script>
+const video=document.getElementById('video');
+const frame=document.getElementById('youtubeFrame');
+const subtitle=document.getElementById('subtitle');
+let arabicText='';
+function saveHistory(name){
+let items=JSON.parse(localStorage.getItem('walowHistory')||'[]');
+items.unshift(name);items=items.slice(0,10);
+localStorage.setItem('walowHistory',JSON.stringify(items));renderHistory();
+}
+function renderHistory(){
+let items=JSON.parse(localStorage.getItem('walowHistory')||'[]');
+document.getElementById('historyList').innerHTML=items.length?items.map(x=>'<div>• '+x+'</div>').join(''):'لا يوجد شيء بعد';
+}
+function openSite(url){saveHistory(url);window.open(url,'_blank')}
+document.getElementById('searchForm').onsubmit=e=>{
+e.preventDefault();
+const q=document.getElementById('searchInput').value.trim();if(!q)return;
+if(q.includes('youtube.com')||q.includes('youtu.be')){
+document.getElementById('youtubeInput').value=q;playYoutube();return;
+}
+openSite(q.startsWith('http')?q:'https://www.google.com/search?q='+encodeURIComponent(q));
+};
+function showPlayer(){document.getElementById('playerSection').scrollIntoView({behavior:'smooth'})}
+function youtubeId(url){
+const m=url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{6,})/);
+return m?m[1]:null;
+}
+function playYoutube(){
+const url=document.getElementById('youtubeInput').value.trim();
+const id=youtubeId(url);
+if(!id){alert('رابط يوتيوب غير صحيح');return}
+video.classList.add('hidden');video.pause();
+frame.src='https://www.youtube.com/embed/'+id+'?autoplay=1&cc_load_policy=1';
+frame.classList.remove('hidden');saveHistory('YouTube: '+id);showPlayer();
+}
+document.getElementById('fileInput').onchange=e=>{
+const file=e.target.files[0];if(!file)return;
+frame.classList.add('hidden');frame.src='';
+video.src=URL.createObjectURL(file);
+video.classList.remove('hidden');video.play();saveHistory(file.name);
+};
+document.getElementById('subtitleFile').onchange=async e=>{
+const file=e.target.files[0];if(!file)return;
+let text=await file.text();
+text=text.replace(/WEBVTT/g,'').replace(/\d+\s*\n/g,'')
+.replace(/\d{2}:\d{2}:\d{2}[.,]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[.,]\d{3}/g,'')
+.replace(/<[^>]+>/g,'').replace(/\n{2,}/g,'\n').trim();
+document.getElementById('sourceText').value=text;
+};
+async function translateText(){
+const text=document.getElementById('sourceText').value.trim();
+if(!text){alert('الصق نص الترجمة أولا');return}
+subtitle.textContent='جار الترجمة...';
+const lang=document.getElementById('langSelect').value;
+try{
+let out=[];
+for(const line of text.split('\n').filter(Boolean).slice(0,30)){
+const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(line)+'&langpair='+lang+'|ar');
+const data=await r.json();
+out.push(data.responseData.translatedText||line);
+}
+arabicText=out.join('\n');subtitle.textContent=arabicText;
+}catch(err){subtitle.textContent='تعذرت الترجمة، تحقق من الإنترنت'}
+}
+function speakArabic(){
+const text=arabicText||subtitle.textContent;
+if(!text||text.includes('ستظهر')){alert('ترجم النص أولا');return}
+stopSpeak();
+const utter=new SpeechSynthesisUtterance(text.replace(/\n/g,'. '));
+utter.lang='ar-SA';utter.rate=0.95;
+const oldVolume=video.volume;
+if(!video.classList.contains('hidden'))video.volume=0.15;
+utter.onend=()=>{video.volume=oldVolume};
+speechSynthesis.speak(utter);
+}
+function stopSpeak(){speechSynthesis.cancel()}
+renderHistory();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
