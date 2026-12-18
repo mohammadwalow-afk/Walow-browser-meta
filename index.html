@@ -107,7 +107,7 @@ nav button{background:none;color:#335}.hidden{display:none!important}
 <button class="ghost" onclick="stopSpeak()">إيقاف الصوت</button>
 <button class="ghost" onclick="showSegments()">عرض جدول التحليل</button>
 </div>
-<p class="note">يوتيوب: يحلل أول 10 دقائق ثم يشغّل ويكمل التحليل أثناء المشاهدة. ملفك: أقل من 15 ميغابايت حاليا. المفتاح لا يوضع في GitHub أبدا.</p>
+<p class="note">يوتيوب: يحلل أول 10 دقائق ثم يشغّل ويكمل التحليل أثناء المشاهدة. إذا كان السيرفر مشغولا يعيد المحاولة وحده. ملفك: أقل من 15 ميغابايت حاليا. المفتاح لا يوضع في GitHub أبدا.</p>
 </section>
 <section><h2>🕘 مؤخرا</h2><div id="historyList" class="note">لا يوجد شيء بعد</div></section>
 </main>
@@ -236,6 +236,13 @@ return 'Analyze ONLY the part of this video from second '+from+' to second '+to+
 async function askGemini(parts){
 const key=getKey();if(!key)throw new Error('لا يوجد مفتاح');
 saveKey();
+let lastError=null;
+for(let attempt=1;attempt<=5;attempt++){
+try{
+if(attempt>1){
+updateCounter('🔁 السيرفر مشغول، المحاولة '+attempt+' من 5');
+statusBox.textContent='🔁 غوغل مشغول، نعيد المحاولة '+attempt+' من 5...';
+}
 const response=await fetch(
 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key='+encodeURIComponent(key),
 {
@@ -246,7 +253,13 @@ generationConfig:{temperature:0.2,responseMimeType:'application/json',maxOutputT
 })
 });
 const data=await response.json();
-if(!response.ok)throw new Error(data.error?.message||'خطأ من Gemini');
+if(!response.ok){
+const message=data.error?.message||'خطأ من Gemini';
+if(response.status===503||response.status===429||/high demand|overloaded|try again/i.test(message)){
+throw new Error('BUSY: '+message);
+}
+throw new Error(message);
+}
 let text=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'[]';
 text=text.replace(/```json|```/g,'').trim();
 let result;
@@ -257,6 +270,18 @@ if(cut<0)throw e;
 result=JSON.parse(text.slice(0,cut+1)+']');
 }
 return Array.isArray(result)?result:[];
+}catch(error){
+lastError=error;
+const busy=/BUSY|high demand|overloaded|Failed to fetch/i.test(error.message);
+if(!busy||attempt===5)throw error;
+const wait=attempt*10;
+for(let s=wait;s>0;s--){
+updateCounter('⏳ السيرفر ساخن، ننتظر '+s+' ثانية ثم نحاول');
+await new Promise(r=>setTimeout(r,1000));
+}
+}
+}
+throw lastError;
 }
 function addSegments(newSegments,until){
 const seen=new Set(segments.map(s=>Math.round(s.start)+'|'+s.arabic));
