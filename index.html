@@ -467,3 +467,147 @@ return new Promise((resolve,reject)=>{
 const reader=new FileReader();
 reader.onload=()=>resolve(reader.result.split(',')[1]);
 reader.onerror=reject;
+reader.readAsDataURL(file);
+});
+}
+async function analyzeFile(){
+if(!localFile){alert('اختر فيديو من ملفاتك أولا');return}
+if(localFile.size>15*1048576){
+alert('الملف أكبر من 15 ميغابايت. جرّب مقطعا قصيرا أولا');
+return;
+}
+const btn=document.getElementById('fileButton');
+btn.disabled=true;btn.textContent='⏳ جار رفع ملفك وتحليله...';
+segments=[];lastIndex=-1;analyzedUntil=0;chunkNumber=1;analyzing=true;analysisStart=Date.now();
+audioCache.clear();voiceFailed.clear();
+startCounter();updateCounter('⏳ يرفع ملفك ويحلله');
+showArabic('جار تحليل ملفك وتجهيز الأصوات...');
+try{
+const base64=await fileToBase64(localFile);
+const part=await askGemini([
+{inlineData:{mimeType:localFile.type||'video/mp4',data:base64}},
+{text:makePrompt(0,MAX_TIME)}
+]);
+analyzing=false;
+addSegments(part,part.length?Math.max(...part.map(s=>s.end||0)):0);
+try{localStorage.setItem('walowSegments',JSON.stringify(segments))}catch(e){}
+updateCounter('✅ انتهى تحليل ملفك');
+statusBox.textContent='✅ انتهى تحليل ملفك: '+segments.length+' جملة';
+playFile();
+}catch(error){
+analyzing=false;
+updateCounter('❌ توقف التحليل');
+statusBox.textContent='❌ فشل تحليل الملف: '+error.message;
+}
+btn.disabled=false;btn.textContent='🤖 تحليل ملفي ثم تشغيل';
+}
+function currentTime(){
+if(!video.classList.contains('hidden'))return video.currentTime||0;
+if(player&&player.getCurrentTime)return player.getCurrentTime()||0;
+return 0;
+}
+function startSync(){
+clearInterval(syncTimer);
+syncTimer=setInterval(()=>{
+if(!segments.length)return;
+const t=currentTime();
+if(t>0)localStorage.setItem('walowTime',Math.floor(t));
+const index=segments.findIndex(s=>t>=s.start-0.15&&t<=s.end+0.3);
+if(index>=0&&index!==lastIndex){
+lastIndex=index;
+const seg=segments[index];
+showArabic(seg.arabic);
+statusBox.textContent=speakerIcon(seg.speaker)+' '+speakerName(seg.speaker)+': '+seg.original;
+if(document.getElementById('dubCheck').checked){
+if(t-seg.start<=1.2)speakSegment(seg);
+}
+prepareVoices();
+}
+},100);
+}
+function pickVoice(speaker){
+const voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('ar'));
+if(!voices.length)return null;
+const female=voices.find(v=>/female|woman|salma|amira|layla|zira|hoda/i.test(v.name));
+const male=voices.find(v=>/male|man|hamed|majed|naayf|shakir/i.test(v.name));
+if(speaker==='man'||speaker==='boy')return male||voices[0];
+return female||voices[voices.length-1];
+}
+function speakText(text,speaker,duration){
+speechSynthesis.cancel();
+dubAudio.pause();
+const utter=new SpeechSynthesisUtterance(text);
+utter.lang='ar-SA';
+let rate=parseFloat(document.getElementById('rateSelect').value);
+if(duration&&duration>0){
+const needed=text.length/(duration*13);
+rate=Math.max(1.0,Math.min(1.9,needed));
+}
+if(speaker==='woman'){utter.pitch=1.35;utter.rate=rate}
+else if(speaker==='boy'){utter.pitch=1.75;utter.rate=rate+0.05}
+else if(speaker==='girl'){utter.pitch=2.0;utter.rate=rate+0.08}
+else{utter.pitch=0.55;utter.rate=rate}
+const voice=pickVoice(speaker);
+if(voice)utter.voice=voice;
+speechSynthesis.speak(utter);
+}
+function speakSegment(seg){
+const ready=audioCache.get(segKey(seg));
+if(ready){
+speechSynthesis.cancel();
+dubAudio.pause();
+dubAudio.src=ready;
+dubAudio.playbackRate=1;
+dubAudio.play().catch(()=>speakText(seg.arabic,seg.speaker,(seg.end-seg.start)||0));
+}else{
+speakText(seg.arabic,seg.speaker,(seg.end-seg.start)||0);
+}
+}
+async function testVoice(speaker){
+const text=speaker==='woman'?'أنا صوت المرأة في الدبلجة':
+speaker==='boy'?'أنا صوت الطفل في الدبلجة':
+speaker==='girl'?'أنا صوت الطفلة في الدبلجة':'أنا صوت الرجل في الدبلجة';
+statusBox.textContent='🎙️ أجهز صوت '+speakerName(speaker)+'...';
+try{
+const url=await makeVoice({speaker:speaker,arabic:text});
+speechSynthesis.cancel();dubAudio.pause();dubAudio.src=url;dubAudio.play();
+statusBox.textContent='✅ هذا صوت '+speakerName(speaker)+' الجاهز';
+}catch(e){
+speakText(text,speaker,0);
+statusBox.textContent='⚠️ هذا الصوت الاحتياطي ل'+speakerName(speaker);
+}
+}
+function showSegments(){
+if(!segments.length){alert('لا يوجد تحليل بعد');return}
+alert(segments.map(s=>fmt(s.start)+' | '+speakerName(s.speaker)+' | '+s.arabic).join('\n'));
+}
+function stopSpeak(){speechSynthesis.cancel();dubAudio.pause()}
+speechSynthesis.getVoices();
+renderHistory();
+(function restoreState(){
+const savedUrl=localStorage.getItem('walowYoutubeUrl');
+const savedSegments=localStorage.getItem('walowSegments');
+const saved=loadAnalysisState();
+if(savedUrl)document.getElementById('youtubeInput').value=savedUrl;
+if(savedSegments){
+try{
+segments=JSON.parse(savedSegments);
+segments.forEach(s=>{if(s.speaker==='child')s.speaker='boy'});
+analyzedUntil=saved?saved.analyzedUntil||0:
+(segments.length?Math.max(...segments.map(s=>s.end||0)):0);
+chunkNumber=saved?saved.chunkNumber||0:0;
+analysisStart=saved?saved.startedAt||0:0;
+updateCounter(saved&&saved.done?'✅ تحليل مسترجع كامل':'🔁 تحليل مسترجع');
+statusBox.textContent='✅ استرجعنا رابطك وتحليلك: '+segments.length+' جملة، وصل إلى '+fmt(analyzedUntil);
+showArabic('التحليل جاهز، اضغط تشغيل فقط');
+}catch(e){}
+}
+if(saved&&saved.analyzing&&!saved.done&&saved.url){
+statusBox.textContent='🔁 حدّثت الصفحة، نكمل التحليل من '+fmt(saved.nextFrom||0);
+setTimeout(()=>analyzeYoutube(),800);
+}
+})();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
