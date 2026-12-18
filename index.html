@@ -107,7 +107,7 @@ nav button{background:none;color:#335}.hidden{display:none!important}
 <button class="ghost" onclick="stopSpeak()">إيقاف الصوت</button>
 <button class="ghost" onclick="showSegments()">عرض جدول التحليل</button>
 </div>
-<p class="note">يوتيوب: يحلل أول 10 دقائق ثم يشغّل ويكمل التحليل أثناء المشاهدة. إذا كان السيرفر مشغولا يعيد المحاولة وحده. ملفك: أقل من 15 ميغابايت حاليا. المفتاح لا يوضع في GitHub أبدا.</p>
+<p class="note">التحليل يحفظ تقدمه. إذا حدّثت الصفحة يكمل من آخر جزء انتهى، لا من البداية. المفتاح لا يوضع في GitHub أبدا.</p>
 </section>
 <section><h2>🕘 مؤخرا</h2><div id="historyList" class="note">لا يوجد شيء بعد</div></section>
 </main>
@@ -151,9 +151,28 @@ document.getElementById('bar').style.width=
 Math.min(100,analyzedUntil/MAX_TIME*100)+'%';
 }
 function startCounter(){
-analysisStart=Date.now();
+if(!analysisStart)analysisStart=Date.now();
 clearInterval(counterTimer);
 counterTimer=setInterval(()=>{if(analyzing)updateCounter('⏳ جار التحليل')},1000);
+}
+function saveAnalysisState(nextFrom,isAnalyzing,isDone){
+try{
+localStorage.setItem('walowAnalysis',JSON.stringify({
+url:document.getElementById('youtubeInput').value.trim(),
+nextFrom:nextFrom,
+analyzedUntil:analyzedUntil,
+chunkNumber:chunkNumber,
+analyzing:isAnalyzing,
+done:isDone,
+startedAt:analysisStart
+}));
+localStorage.setItem('walowSegments',JSON.stringify(segments));
+localStorage.setItem('walowYoutubeUrl',document.getElementById('youtubeInput').value.trim());
+}catch(e){}
+}
+function loadAnalysisState(){
+try{return JSON.parse(localStorage.getItem('walowAnalysis')||'null')}
+catch(e){return null}
 }
 function saveKey(){
 const key=document.getElementById('apiKey').value.trim();
@@ -291,42 +310,66 @@ if(!seen.has(k)){segments.push(s);seen.add(k)}
 }
 segments.sort((a,b)=>a.start-b.start);
 analyzedUntil=Math.max(analyzedUntil,until);
-try{localStorage.setItem('walowSegments',JSON.stringify(segments))}catch(e){}
 updateCounter(analyzing?'⏳ جار التحليل':'✅');
 }
-async function analyzeYoutube(){
+async function analyzeYoutube(resume){
 const url=document.getElementById('youtubeInput').value.trim();
 if(!youtubeId()){alert('رابط يوتيوب غير صحيح');return}
 if(analyzing)return;
+const saved=loadAnalysisState();
+let startFrom=0;
+const canResume=saved&&saved.url===url&&!saved.done&&saved.nextFrom>0;
+if(canResume){
+startFrom=saved.nextFrom;
+analyzedUntil=saved.analyzedUntil||startFrom;
+chunkNumber=Math.floor(startFrom/CHUNK);
+analysisStart=saved.startedAt||Date.now();
+try{segments=JSON.parse(localStorage.getItem('walowSegments')||'[]')}catch(e){segments=[]}
+statusBox.textContent='🔁 نكمل التحليل من '+fmt(startFrom)+'، لا من البداية';
+}else{
+segments=[];analyzedUntil=0;chunkNumber=0;analysisStart=Date.now();
+}
+lastIndex=-1;analyzing=true;
 const btn=document.getElementById('aiButton');
-btn.disabled=true;btn.textContent='⏳ جار تحليل أول جزء...';
-segments=[];lastIndex=-1;analyzedUntil=0;chunkNumber=0;analyzing=true;
+btn.disabled=true;btn.textContent='🤖 التحليل يعمل في الخلفية...';
 startCounter();updateCounter('⏳ جار التحليل');
-showArabic('جار تحليل أول 10 دقائق...');
+saveAnalysisState(startFrom,true,false);
+if(startFrom>0||segments.length)playYoutube();
+else showArabic('جار تحليل أول 10 دقائق...');
 try{
-for(let from=0;from<MAX_TIME;from+=CHUNK){
-chunkNumber++;
+for(let from=startFrom;from<MAX_TIME;from+=CHUNK){
+chunkNumber=Math.floor(from/CHUNK)+1;
 updateCounter('⏳ يحلل من '+fmt(from)+' إلى '+fmt(from+CHUNK));
+saveAnalysisState(from,true,false);
 const part=await askGemini([
 {fileData:{fileUri:url},
 videoMetadata:{startOffset:from+'s',endOffset:(from+CHUNK)+'s'}},
 {text:makePrompt(from,from+CHUNK)}
 ]);
 addSegments(part,from+CHUNK);
+saveAnalysisState(from+CHUNK,true,false);
 if(from===0){
 statusBox.textContent='▶️ بدأ التشغيل، والتحليل يكمل في الخلفية';
-btn.textContent='🤖 التحليل يعمل في الخلفية...';
 playYoutube();
 }
-if(part.length===0&&from>0)break;
+if(part.length===0&&from>0){
+saveAnalysisState(from+CHUNK,false,true);
+break;
+}
+if(from+CHUNK>=MAX_TIME)saveAnalysisState(from+CHUNK,false,true);
 }
 analyzing=false;clearInterval(counterTimer);
+const finalState=loadAnalysisState();
+if(finalState&&finalState.done){
 updateCounter('✅ انتهى التحليل كاملا');
 statusBox.textContent='✅ انتهى تحليل الفيلم كاملا: '+segments.length+' جملة';
+}
 }catch(error){
 analyzing=false;clearInterval(counterTimer);
-updateCounter('❌ توقف التحليل');
-statusBox.textContent='❌ فشل التحليل: '+error.message;
+const savedNow=loadAnalysisState();
+saveAnalysisState(savedNow?savedNow.nextFrom:startFrom,false,false);
+updateCounter('❌ توقف التحليل، اضغط الزر ليكمل من مكانه');
+statusBox.textContent='❌ توقف التحليل: '+error.message;
 if(segments.length)playYoutube();
 }
 btn.disabled=false;btn.textContent='🤖 حلّل وشغّل معا';
@@ -347,7 +390,7 @@ return;
 }
 const btn=document.getElementById('fileButton');
 btn.disabled=true;btn.textContent='⏳ جار رفع ملفك وتحليله...';
-segments=[];lastIndex=-1;analyzedUntil=0;chunkNumber=1;analyzing=true;
+segments=[];lastIndex=-1;analyzedUntil=0;chunkNumber=1;analyzing=true;analysisStart=Date.now();
 startCounter();updateCounter('⏳ يرفع ملفك ويحلله');
 showArabic('جار تحليل ملفك...');
 try{
@@ -358,6 +401,7 @@ const part=await askGemini([
 ]);
 analyzing=false;clearInterval(counterTimer);
 addSegments(part,part.length?Math.max(...part.map(s=>s.end||0)):0);
+try{localStorage.setItem('walowSegments',JSON.stringify(segments))}catch(e){}
 updateCounter('✅ انتهى تحليل ملفك');
 statusBox.textContent='✅ انتهى تحليل ملفك: '+segments.length+' جملة';
 playFile();
@@ -434,18 +478,9 @@ renderHistory();
 (function restoreState(){
 const savedUrl=localStorage.getItem('walowYoutubeUrl');
 const savedSegments=localStorage.getItem('walowSegments');
+const saved=loadAnalysisState();
 if(savedUrl)document.getElementById('youtubeInput').value=savedUrl;
 if(savedSegments){
 try{
 segments=JSON.parse(savedSegments);
-analyzedUntil=segments.length?Math.max(...segments.map(s=>s.end||0)):0;
-updateCounter('✅ تحليل مسترجع');
-statusBox.textContent='✅ استرجعنا رابطك وتحليلك: '+segments.length+' جملة. اضغط تشغيل فقط';
-showArabic('التحليل جاهز، اضغط تشغيل فقط');
-}catch(e){}
-}
-})();
-if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
-</script>
-</body>
-</html>
+analyzedUntil=saved
