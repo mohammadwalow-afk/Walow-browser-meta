@@ -23,10 +23,11 @@ section{background:#fff;border-radius:20px;padding:16px;margin-top:16px}
 .row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
 .stage{position:relative;background:#000;border-radius:16px;overflow:hidden}
 video,iframe{width:100%;aspect-ratio:16/9;background:#000;border:0;display:block}
-#overlay{position:absolute;z-index:5;right:4%;left:4%;bottom:8%;background:#000c;color:#fff;
-border-radius:12px;padding:8px 12px;text-align:center;font-size:22px;font-weight:800;line-height:1.5;pointer-events:none}
+#overlay{position:absolute;z-index:5;right:8%;left:8%;bottom:3%;background:#0009;color:#fff;
+border-radius:10px;padding:4px 8px;text-align:center;font-size:16px;font-weight:700;line-height:1.35;pointer-events:none}
 #subtitle{min-height:56px;background:#10233f;color:#fff;border-radius:14px;padding:12px;text-align:center;font-size:20px;line-height:1.6;margin-top:10px}
 #liveStatus{text-align:center;font-weight:800;color:#e60000;margin-top:8px;min-height:24px;line-height:1.7}
+#fontSizeBox{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px}
 label{font-weight:700;display:block;margin:12px 0 6px}
 nav{position:fixed;bottom:0;right:0;left:0;background:#fff;display:flex;justify-content:space-around;padding:10px}
 nav button{background:none;color:#335}.hidden{display:none!important}
@@ -47,7 +48,7 @@ nav button{background:none;color:#335}.hidden{display:none!important}
 <div class="grid">
 <div class="card" onclick="openSite('https://www.youtube.com')"><div class="ico">▶️</div><b>YouTube</b></div>
 <div class="card" onclick="openSite('https://www.google.com')"><div class="ico">🔎</div><b>Google</b></div>
-<div class="card" onclick="openSite('https://www.facebook.com')"><div class="ico">👍</div><b>Facebook</b></div>
+<div class="card" onclick="openSite('https://www.facebook.com')"><div class="ico">👍</div><b>【entity-Facebook¦canonical_name=Facebook】</b></div>
 <div class="card" onclick="showPlayer()"><div class="ico">🤖</div><b>ذكاء</b></div>
 </div>
 <section id="playerSection">
@@ -77,6 +78,12 @@ nav button{background:none;color:#335}.hidden{display:none!important}
 </div>
 <div id="subtitle">الترجمة العربية ستظهر هنا</div>
 <div id="liveStatus"></div>
+<label>حجم خط الترجمة فوق المشهد</label>
+<div class="row">
+<button class="ghost" onclick="changeFont(-2)">تصغير الخط −</button>
+<div id="fontSizeBox">16</div>
+<button class="ghost" onclick="changeFont(2)">تكبير الخط +</button>
+</div>
 <label>سرعة الدبلجة</label>
 <select id="rateSelect">
 <option value="1.2">سريعة قليلا</option>
@@ -104,7 +111,16 @@ const subtitle=document.getElementById('subtitle');
 const overlay=document.getElementById('overlay');
 const statusBox=document.getElementById('liveStatus');
 let player=null,segments=[],lastIndex=-1,syncTimer=null,localFile=null,localUrl='';
+let fontSize=parseInt(localStorage.getItem('walowFont')||'16');
 document.getElementById('apiKey').value=localStorage.getItem('walowGeminiKey')||'';
+function applyFont(){
+fontSize=Math.max(10,Math.min(32,fontSize));
+overlay.style.fontSize=fontSize+'px';
+document.getElementById('fontSizeBox').textContent=fontSize;
+localStorage.setItem('walowFont',fontSize);
+}
+function changeFont(step){fontSize+=step;applyFont()}
+applyFont();
 function saveKey(){
 const key=document.getElementById('apiKey').value.trim();
 localStorage.setItem('walowGeminiKey',key);
@@ -197,7 +213,13 @@ const data=await response.json();
 if(!response.ok)throw new Error(data.error?.message||'خطأ من Gemini');
 let text=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'[]';
 text=text.replace(/```json|```/g,'').trim();
+try{
 segments=JSON.parse(text);
+}catch(e){
+const cut=text.lastIndexOf('},');
+if(cut<0)throw e;
+segments=JSON.parse(text.slice(0,cut+1)+']');
+}
 segments.sort((a,b)=>a.start-b.start);
 lastIndex=-1;
 }
