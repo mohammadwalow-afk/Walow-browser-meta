@@ -21,12 +21,16 @@ main{max-width:760px;margin:auto;padding:16px 14px 92px}
 .card b{display:block;margin-top:6px}.ico{font-size:28px}
 section{background:#fff;border-radius:20px;padding:16px;margin-top:16px}
 .row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
-video,iframe{width:100%;aspect-ratio:16/9;background:#000;border:0;border-radius:16px}
-#subtitle{min-height:64px;background:#10233f;color:#fff;border-radius:14px;padding:12px;text-align:center;font-size:21px;line-height:1.6;margin-top:10px}
+.stage{position:relative;background:#000;border-radius:16px;overflow:hidden}
+video,iframe{width:100%;aspect-ratio:16/9;background:#000;border:0;display:block}
+#overlay{position:absolute;right:4%;left:4%;bottom:8%;background:#000c;color:#fff;
+border-radius:12px;padding:8px 12px;text-align:center;font-size:22px;font-weight:800;
+line-height:1.5;pointer-events:none;text-shadow:0 2px 4px #000}
+#subtitle{min-height:56px;background:#10233f;color:#fff;border-radius:14px;padding:12px;text-align:center;font-size:20px;line-height:1.6;margin-top:10px}
 #liveStatus{text-align:center;font-weight:800;color:#e60000;margin-top:8px;min-height:24px}
 label{font-weight:700;display:block;margin:12px 0 6px}
 nav{position:fixed;bottom:0;right:0;left:0;background:#fff;display:flex;justify-content:space-around;padding:10px}
-nav button{background:none;color:#335}.hidden{display:none}
+nav button{background:none;color:#335}.hidden{display:none!important}
 .note{font-size:13px;color:#5b6f8d;line-height:1.7}
 </style>
 </head>
@@ -56,8 +60,11 @@ nav button{background:none;color:#335}.hidden{display:none}
 <label>أو فيديو من هاتفك</label>
 <input type="file" id="fileInput" accept="video/*">
 <div style="height:12px"></div>
+<div class="stage">
 <video id="video" controls playsinline class="hidden"></video>
 <iframe id="youtubeFrame" class="hidden" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>
+<div id="overlay">الترجمة فوق الفيديو</div>
+</div>
 <div id="subtitle">الترجمة العربية ستظهر هنا</div>
 <div id="liveStatus"></div>
 <label>لغة كلام الفيلم</label>
@@ -72,12 +79,18 @@ nav button{background:none;color:#335}.hidden{display:none}
 <option value="hi|hi-IN">الهندية</option>
 <option value="fa|fa-IR">الفارسية</option>
 </select>
+<label>سرعة الدبلجة</label>
+<select id="rateSelect">
+<option value="1.15">سريعة قليلا</option>
+<option value="1.35" selected>سريعة</option>
+<option value="1.55">سريعة جدا</option>
+</select>
 <div class="row">
 <button class="red" id="liveButton" onclick="toggleLive()">● ترجمة فورية</button>
-<button onclick="speakArabic()">🎙️ دبلجة آخر جملة</button>
+<button onclick="speakArabic(true)">🎙️ دبلجة آخر جملة</button>
 </div>
-<label><input type="checkbox" id="dubCheck" style="width:auto"> دبلجة عربية تلقائية مع الترجمة</label>
-<p class="note">شغّل الفيلم، ارفع صوته، اضغط ترجمة فورية واسمح بالميكروفون. التطبيق يسمع الكلام ويترجمه جملة جملة. الدبلجة التلقائية قد تلتقط صوتها هي، لذلك اتركها مطفأة أول تجربة.</p>
+<label><input type="checkbox" id="dubCheck" checked style="width:auto"> دبلجة عربية تلقائية سريعة</label>
+<p class="note">شغّل الفيلم، ارفع صوته، اضغط ترجمة فورية واسمح بالميكروفون.</p>
 <label>أو الصق نص الترجمة / ملف SRT</label>
 <textarea id="sourceText" rows="3" placeholder="الصق جمل الترجمة هنا"></textarea>
 <input type="file" id="subtitleFile" accept=".srt,.vtt,.txt">
@@ -98,9 +111,14 @@ nav button{background:none;color:#335}.hidden{display:none}
 const video=document.getElementById('video');
 const frame=document.getElementById('youtubeFrame');
 const subtitle=document.getElementById('subtitle');
+const overlay=document.getElementById('overlay');
 const statusBox=document.getElementById('liveStatus');
 let arabicText='',recognition=null,liveOn=false;
+let lastSource='',lastSpoken='',timer=null,translating=false;
 function langParts(){return document.getElementById('langSelect').value.split('|')}
+function showArabic(text){
+arabicText=text;subtitle.textContent=text;overlay.textContent=text;
+}
 function saveHistory(name){
 let items=JSON.parse(localStorage.getItem('walowHistory')||'[]');
 items.unshift(name);items=items.slice(0,10);
@@ -108,7 +126,8 @@ localStorage.setItem('walowHistory',JSON.stringify(items));renderHistory();
 }
 function renderHistory(){
 let items=JSON.parse(localStorage.getItem('walowHistory')||'[]');
-document.getElementById('historyList').innerHTML=items.length?items.map(x=>'<div>• '+x+'</div>').join(''):'لا يوجد شيء بعد';
+document.getElementById('historyList').innerHTML=
+items.length?items.map(x=>'<div>• '+x+'</div>').join(''):'لا يوجد شيء بعد';
 }
 function openSite(url){saveHistory(url);window.open(url,'_blank')}
 document.getElementById('searchForm').onsubmit=e=>{
@@ -143,43 +162,55 @@ text=text.replace(/WEBVTT/g,'').replace(/\d+\s*\n/g,'')
 document.getElementById('sourceText').value=text;
 };
 async function translateLine(line){
-const lang=langParts()[0];
-const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(line)+'&langpair='+lang+'|ar');
+const r=await fetch('https://api.mymemory.translated.net/get?q='+
+encodeURIComponent(line)+'&langpair='+langParts()[0]+'|ar');
 const data=await r.json();
 return data.responseData.translatedText||line;
+}
+async function handleSource(text,forceSpeak){
+text=text.trim();
+if(text.length<8||text===lastSource||translating)return;
+lastSource=text;translating=true;
+try{
+const ar=await translateLine(text);
+showArabic(ar);
+if(document.getElementById('dubCheck').checked&&(forceSpeak||ar!==lastSpoken)){
+lastSpoken=ar;speakArabic(false);
+}
+}catch(e){showArabic('تعذرت الترجمة، تحقق من الإنترنت')}
+translating=false;
 }
 async function translateText(){
 const text=document.getElementById('sourceText').value.trim();
 if(!text){alert('الصق نص الترجمة أولا');return}
-subtitle.textContent='جار الترجمة...';
+showArabic('جار الترجمة...');
 let out=[];
 for(const line of text.split('\n').filter(Boolean).slice(0,30)){
 out.push(await translateLine(line));
 }
-arabicText=out.join('\n');subtitle.textContent=arabicText;
+showArabic(out.join('\n'));
 }
 function toggleLive(){
 if(liveOn){stopLive();return}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SR){alert('التعرف على الكلام غير مدعوم في هذا المتصفح، افتحه بكروم');return}
+if(!SR){alert('افتحه بكروم، التعرف على الكلام غير مدعوم هنا');return}
 recognition=new SR();
 recognition.lang=langParts()[1];
 recognition.continuous=true;
 recognition.interimResults=true;
-recognition.onresult=async e=>{
+recognition.onresult=e=>{
 let finalText='',interim='';
 for(let i=e.resultIndex;i<e.results.length;i++){
 if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;
 else interim+=e.results[i][0].transcript;
 }
-if(interim)statusBox.textContent='🎧 يسمع: '+interim;
+const heard=(finalText||interim).trim();
+if(heard)statusBox.textContent='🎧 '+heard;
 if(finalText.trim()){
-statusBox.textContent='🎧 '+finalText;
-try{
-arabicText=await translateLine(finalText.trim());
-subtitle.textContent=arabicText;
-if(document.getElementById('dubCheck').checked)speakArabic();
-}catch(err){subtitle.textContent='تعذرت الترجمة، تحقق من الإنترنت'}
+clearTimeout(timer);handleSource(finalText,true);
+}else if(interim.trim().split(/\s+/).length>=5){
+clearTimeout(timer);
+timer=setTimeout(()=>handleSource(interim,false),650);
 }
 };
 recognition.onerror=e=>{statusBox.textContent='خطأ ميكروفون: '+e.error};
@@ -190,16 +221,17 @@ statusBox.textContent='🎧 جار الاستماع إلى الفيلم...';
 recognition.start();
 }
 function stopLive(){
-liveOn=false;
+liveOn=false;clearTimeout(timer);
 if(recognition)recognition.stop();
 document.getElementById('liveButton').textContent='● ترجمة فورية';
 statusBox.textContent='';
 }
-function speakArabic(){
-if(!arabicText){alert('لا توجد جملة مترجمة بعد');return}
-stopSpeak();
+function speakArabic(manual){
+if(!arabicText){if(manual)alert('لا توجد جملة مترجمة بعد');return}
+speechSynthesis.cancel();
 const utter=new SpeechSynthesisUtterance(arabicText);
-utter.lang='ar-SA';utter.rate=1;
+utter.lang='ar-SA';
+utter.rate=parseFloat(document.getElementById('rateSelect').value);
 speechSynthesis.speak(utter);
 }
 function stopSpeak(){speechSynthesis.cancel()}
