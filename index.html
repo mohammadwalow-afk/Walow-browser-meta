@@ -7,7 +7,6 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0066ff">
 <link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#eef3fb;color:#10233f}
 header{background:linear-gradient(135deg,#0057ff,#00a2ff);color:#fff;padding:22px 16px;text-align:center}
@@ -18,15 +17,16 @@ button{border:0;border-radius:14px;padding:13px 16px;background:#0066ff;color:#f
 button.red{background:#e60000}button.ghost{background:#e3edff;color:#0057d9}
 main{max-width:760px;margin:auto;padding:16px 14px 92px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.card{background:#fff;border-radius:18px;padding:16px 8px;text-align:center;box-shadow:0 3px 14px #003c8c14;cursor:pointer}
-.card b{display:block;margin-top:6px;font-size:14px}.ico{font-size:28px}
-section{background:#fff;border-radius:20px;padding:16px;margin-top:16px;box-shadow:0 3px 14px #003c8c14}
-h2{margin:0 0 12px}.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
+.card{background:#fff;border-radius:18px;padding:16px 8px;text-align:center;cursor:pointer}
+.card b{display:block;margin-top:6px}.ico{font-size:28px}
+section{background:#fff;border-radius:20px;padding:16px;margin-top:16px}
+.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
 video,iframe{width:100%;aspect-ratio:16/9;background:#000;border:0;border-radius:16px}
-#subtitle{min-height:52px;background:#10233f;color:#fff;border-radius:14px;padding:12px;text-align:center;font-size:19px;line-height:1.6;margin-top:10px}
+#subtitle{min-height:64px;background:#10233f;color:#fff;border-radius:14px;padding:12px;text-align:center;font-size:21px;line-height:1.6;margin-top:10px}
+#liveStatus{text-align:center;font-weight:800;color:#e60000;margin-top:8px;min-height:24px}
 label{font-weight:700;display:block;margin:12px 0 6px}
-nav{position:fixed;bottom:0;right:0;left:0;background:#fff;display:flex;justify-content:space-around;padding:10px;border-top:1px solid #dbe6f7}
-nav button{background:none;color:#335;font-size:13px}.hidden{display:none}
+nav{position:fixed;bottom:0;right:0;left:0;background:#fff;display:flex;justify-content:space-around;padding:10px}
+nav button{background:none;color:#335}.hidden{display:none}
 .note{font-size:13px;color:#5b6f8d;line-height:1.7}
 </style>
 </head>
@@ -59,28 +59,34 @@ nav button{background:none;color:#335;font-size:13px}.hidden{display:none}
 <video id="video" controls playsinline class="hidden"></video>
 <iframe id="youtubeFrame" class="hidden" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>
 <div id="subtitle">الترجمة العربية ستظهر هنا</div>
-<label>لغة الفيديو</label>
+<div id="liveStatus"></div>
+<label>لغة كلام الفيلم</label>
 <select id="langSelect">
-<option value="en">الإنجليزية</option><option value="fr">الفرنسية</option>
-<option value="de">الألمانية</option><option value="es">الإسبانية</option>
-<option value="tr">التركية</option><option value="ru">الروسية</option>
-<option value="zh">الصينية</option><option value="hi">الهندية</option>
-<option value="fa">الفارسية</option><option value="ku">الكردية</option>
+<option value="en|en-US">الإنجليزية</option>
+<option value="es|es-ES">الإسبانية</option>
+<option value="fr|fr-FR">الفرنسية</option>
+<option value="de|de-DE">الألمانية</option>
+<option value="tr|tr-TR">التركية</option>
+<option value="ru|ru-RU">الروسية</option>
+<option value="zh|zh-CN">الصينية</option>
+<option value="hi|hi-IN">الهندية</option>
+<option value="fa|fa-IR">الفارسية</option>
 </select>
-<label>نص الترجمة أو ملف SRT / VTT</label>
-<textarea id="sourceText" rows="4" placeholder="الصق جمل الترجمة هنا، كل جملة في سطر"></textarea>
+<div class="row">
+<button class="red" id="liveButton" onclick="toggleLive()">● ترجمة فورية</button>
+<button onclick="speakArabic()">🎙️ دبلجة آخر جملة</button>
+</div>
+<label><input type="checkbox" id="dubCheck" style="width:auto"> دبلجة عربية تلقائية مع الترجمة</label>
+<p class="note">شغّل الفيلم، ارفع صوته، اضغط ترجمة فورية واسمح بالميكروفون. التطبيق يسمع الكلام ويترجمه جملة جملة. الدبلجة التلقائية قد تلتقط صوتها هي، لذلك اتركها مطفأة أول تجربة.</p>
+<label>أو الصق نص الترجمة / ملف SRT</label>
+<textarea id="sourceText" rows="3" placeholder="الصق جمل الترجمة هنا"></textarea>
 <input type="file" id="subtitleFile" accept=".srt,.vtt,.txt">
 <div class="row">
-<button onclick="translateText()">ترجم إلى العربية</button>
-<button class="red" onclick="speakArabic()">🎙️ دبلجة صوتية</button>
-<button class="ghost" onclick="stopSpeak()">إيقاف</button>
+<button onclick="translateText()">ترجم النص</button>
+<button class="ghost" onclick="stopSpeak()">إيقاف الصوت</button>
 </div>
-<p class="note">الدبلجة تقرأ الترجمة العربية بصوت الجهاز، ونخفض صوت فيديو الهاتف أثناء القراءة.</p>
 </section>
-<section>
-<h2>🕘 مؤخرا</h2>
-<div id="historyList" class="note">لا يوجد شيء بعد</div>
-</section>
+<section><h2>🕘 مؤخرا</h2><div id="historyList" class="note">لا يوجد شيء بعد</div></section>
 </main>
 <nav>
 <button onclick="window.scrollTo({top:0,behavior:'smooth'})">🏠<br>رئيسية</button>
@@ -92,7 +98,9 @@ nav button{background:none;color:#335;font-size:13px}.hidden{display:none}
 const video=document.getElementById('video');
 const frame=document.getElementById('youtubeFrame');
 const subtitle=document.getElementById('subtitle');
-let arabicText='';
+const statusBox=document.getElementById('liveStatus');
+let arabicText='',recognition=null,liveOn=false;
+function langParts(){return document.getElementById('langSelect').value.split('|')}
 function saveHistory(name){
 let items=JSON.parse(localStorage.getItem('walowHistory')||'[]');
 items.unshift(name);items=items.slice(0,10);
@@ -112,17 +120,13 @@ document.getElementById('youtubeInput').value=q;playYoutube();return;
 openSite(q.startsWith('http')?q:'https://www.google.com/search?q='+encodeURIComponent(q));
 };
 function showPlayer(){document.getElementById('playerSection').scrollIntoView({behavior:'smooth'})}
-function youtubeId(url){
-const m=url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{6,})/);
-return m?m[1]:null;
-}
 function playYoutube(){
 const url=document.getElementById('youtubeInput').value.trim();
-const id=youtubeId(url);
-if(!id){alert('رابط يوتيوب غير صحيح');return}
+const m=url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{6,})/);
+if(!m){alert('رابط يوتيوب غير صحيح');return}
 video.classList.add('hidden');video.pause();
-frame.src='https://www.youtube.com/embed/'+id+'?autoplay=1&cc_load_policy=1';
-frame.classList.remove('hidden');saveHistory('YouTube: '+id);showPlayer();
+frame.src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1&cc_load_policy=1';
+frame.classList.remove('hidden');saveHistory('YouTube: '+m[1]);
 }
 document.getElementById('fileInput').onchange=e=>{
 const file=e.target.files[0];if(!file)return;
@@ -135,33 +139,67 @@ const file=e.target.files[0];if(!file)return;
 let text=await file.text();
 text=text.replace(/WEBVTT/g,'').replace(/\d+\s*\n/g,'')
 .replace(/\d{2}:\d{2}:\d{2}[.,]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[.,]\d{3}/g,'')
-.replace(/<[^>]+>/g,'').replace(/\n{2,}/g,'\n').trim();
+.replace(/<[^>]+>/g,'').trim();
 document.getElementById('sourceText').value=text;
 };
+async function translateLine(line){
+const lang=langParts()[0];
+const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(line)+'&langpair='+lang+'|ar');
+const data=await r.json();
+return data.responseData.translatedText||line;
+}
 async function translateText(){
 const text=document.getElementById('sourceText').value.trim();
 if(!text){alert('الصق نص الترجمة أولا');return}
 subtitle.textContent='جار الترجمة...';
-const lang=document.getElementById('langSelect').value;
-try{
 let out=[];
 for(const line of text.split('\n').filter(Boolean).slice(0,30)){
-const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(line)+'&langpair='+lang+'|ar');
-const data=await r.json();
-out.push(data.responseData.translatedText||line);
+out.push(await translateLine(line));
 }
 arabicText=out.join('\n');subtitle.textContent=arabicText;
+}
+function toggleLive(){
+if(liveOn){stopLive();return}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){alert('التعرف على الكلام غير مدعوم في هذا المتصفح، افتحه بكروم');return}
+recognition=new SR();
+recognition.lang=langParts()[1];
+recognition.continuous=true;
+recognition.interimResults=true;
+recognition.onresult=async e=>{
+let finalText='',interim='';
+for(let i=e.resultIndex;i<e.results.length;i++){
+if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;
+else interim+=e.results[i][0].transcript;
+}
+if(interim)statusBox.textContent='🎧 يسمع: '+interim;
+if(finalText.trim()){
+statusBox.textContent='🎧 '+finalText;
+try{
+arabicText=await translateLine(finalText.trim());
+subtitle.textContent=arabicText;
+if(document.getElementById('dubCheck').checked)speakArabic();
 }catch(err){subtitle.textContent='تعذرت الترجمة، تحقق من الإنترنت'}
 }
+};
+recognition.onerror=e=>{statusBox.textContent='خطأ ميكروفون: '+e.error};
+recognition.onend=()=>{if(liveOn){try{recognition.start()}catch(e){}}};
+liveOn=true;
+document.getElementById('liveButton').textContent='■ إيقاف الترجمة الفورية';
+statusBox.textContent='🎧 جار الاستماع إلى الفيلم...';
+recognition.start();
+}
+function stopLive(){
+liveOn=false;
+if(recognition)recognition.stop();
+document.getElementById('liveButton').textContent='● ترجمة فورية';
+statusBox.textContent='';
+}
 function speakArabic(){
-const text=arabicText||subtitle.textContent;
-if(!text||text.includes('ستظهر')){alert('ترجم النص أولا');return}
+if(!arabicText){alert('لا توجد جملة مترجمة بعد');return}
 stopSpeak();
-const utter=new SpeechSynthesisUtterance(text.replace(/\n/g,'. '));
-utter.lang='ar-SA';utter.rate=0.95;
-const oldVolume=video.volume;
-if(!video.classList.contains('hidden'))video.volume=0.15;
-utter.onend=()=>{video.volume=oldVolume};
+const utter=new SpeechSynthesisUtterance(arabicText);
+utter.lang='ar-SA';utter.rate=1;
 speechSynthesis.speak(utter);
 }
 function stopSpeak(){speechSynthesis.cancel()}
