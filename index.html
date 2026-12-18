@@ -12,7 +12,7 @@
 header{background:linear-gradient(135deg,#0057ff,#00a2ff);color:#fff;padding:22px 16px;text-align:center}
 .logo{font-size:34px;font-weight:900}.logo span{color:#ff2222}
 .search{display:flex;gap:8px;max-width:640px;margin:14px auto 0}
-input,select,textarea{width:100%;padding:13px;border:1px solid #c9d8f2;border-radius:14px;font-size:16px;background:#fff}
+input,select{width:100%;padding:13px;border:1px solid #c9d8f2;border-radius:14px;font-size:16px;background:#fff}
 button{border:0;border-radius:14px;padding:13px 16px;background:#0066ff;color:#fff;font-weight:800;font-size:15px}
 button.red{background:#e60000}button.ghost{background:#e3edff;color:#0057d9}
 main{max-width:760px;margin:auto;padding:16px 14px 92px}
@@ -27,6 +27,9 @@ video,iframe{width:100%;aspect-ratio:16/9;background:#000;border:0;display:block
 border-radius:10px;padding:4px 8px;text-align:center;font-size:16px;font-weight:700;line-height:1.35;pointer-events:none}
 #subtitle{min-height:56px;background:#10233f;color:#fff;border-radius:14px;padding:12px;text-align:center;font-size:20px;line-height:1.6;margin-top:10px}
 #liveStatus{text-align:center;font-weight:800;color:#e60000;margin-top:8px;min-height:24px;line-height:1.7}
+#counter{background:#fff3cd;border:2px solid #ffb300;border-radius:14px;padding:12px;text-align:center;font-weight:900;line-height:1.9;margin-top:10px}
+#barWrap{background:#e3edff;border-radius:99px;height:14px;overflow:hidden;margin-top:6px}
+#bar{background:linear-gradient(90deg,#0066ff,#e60000);height:100%;width:0%;transition:width .5s}
 #fontSizeBox{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px}
 label{font-weight:700;display:block;margin:12px 0 6px}
 nav{position:fixed;bottom:0;right:0;left:0;background:#fff;display:flex;justify-content:space-around;padding:10px}
@@ -48,11 +51,11 @@ nav button{background:none;color:#335}.hidden{display:none!important}
 <div class="grid">
 <div class="card" onclick="openSite('https://www.youtube.com')"><div class="ico">▶️</div><b>YouTube</b></div>
 <div class="card" onclick="openSite('https://www.google.com')"><div class="ico">🔎</div><b>Google</b></div>
-<div class="card" onclick="openSite('https://www.facebook.com')"><div class="ico">👍</div><b>【entity-Facebook¦canonical_name=Facebook】</b></div>
+<div class="card" onclick="openSite('https://www.facebook.com')"><div class="ico">👍</div><b>Facebook</b></div>
 <div class="card" onclick="showPlayer()"><div class="ico">🤖</div><b>ذكاء</b></div>
 </div>
 <section id="playerSection">
-<h2>🤖 تحليل الفيديو قبل التشغيل</h2>
+<h2>🤖 تحليل ودبلجة معا</h2>
 <label>مفتاح Gemini API</label>
 <div class="row">
 <input type="password" id="apiKey" placeholder="الصق المفتاح هنا، يحفظ في هاتفك فقط">
@@ -61,7 +64,7 @@ nav button{background:none;color:#335}.hidden{display:none!important}
 <label>رابط يوتيوب</label>
 <input id="youtubeInput" placeholder="الصق رابط يوتيوب هنا">
 <div class="row">
-<button class="red" id="aiButton" onclick="analyzeYoutube()">🤖 تحليل يوتيوب ثم تشغيل</button>
+<button class="red" id="aiButton" onclick="analyzeYoutube()">🤖 حلّل وشغّل معا</button>
 <button onclick="playYoutube()">تشغيل فقط</button>
 </div>
 <label>أو فيديو من ملفاتك</label>
@@ -69,6 +72,9 @@ nav button{background:none;color:#335}.hidden{display:none!important}
 <div class="row">
 <button class="red" id="fileButton" onclick="analyzeFile()">🤖 تحليل ملفي ثم تشغيل</button>
 <button onclick="playFile()">تشغيل ملفي فقط</button>
+</div>
+<div id="counter">عداد التحليل: لم يبدأ بعد
+<div id="barWrap"><div id="bar"></div></div>
 </div>
 <div style="height:12px"></div>
 <div class="stage">
@@ -84,18 +90,24 @@ nav button{background:none;color:#335}.hidden{display:none!important}
 <div id="fontSizeBox">16</div>
 <button class="ghost" onclick="changeFont(2)">تكبير الخط +</button>
 </div>
+<label>تجربة أصوات الدبلجة</label>
+<div class="row">
+<button class="ghost" onclick="testVoice('man')">👨 رجل</button>
+<button class="ghost" onclick="testVoice('woman')">👩 امرأة</button>
+<button class="ghost" onclick="testVoice('child')">🧒 طفل</button>
+</div>
 <label>سرعة الدبلجة</label>
 <select id="rateSelect">
-<option value="1.2">سريعة قليلا</option>
-<option value="1.4" selected>سريعة</option>
-<option value="1.6">سريعة جدا</option>
+<option value="1.1">طبيعية</option>
+<option value="1.3" selected>سريعة</option>
+<option value="1.5">سريعة جدا</option>
 </select>
 <label><input type="checkbox" id="dubCheck" checked style="width:auto"> دبلجة تلقائية: رجل / امرأة / طفل</label>
 <div class="row">
 <button class="ghost" onclick="stopSpeak()">إيقاف الصوت</button>
 <button class="ghost" onclick="showSegments()">عرض جدول التحليل</button>
 </div>
-<p class="note">ملفك يرفع إلى Gemini للتحليل فقط. ابدأ بملف قصير أقل من 15 ميغابايت. المفتاح لا يوضع في GitHub أبدا.</p>
+<p class="note">يوتيوب: يحلل أول 10 دقائق ثم يشغّل ويكمل التحليل أثناء المشاهدة. ملفك: أقل من 15 ميغابايت حاليا. المفتاح لا يوضع في GitHub أبدا.</p>
 </section>
 <section><h2>🕘 مؤخرا</h2><div id="historyList" class="note">لا يوجد شيء بعد</div></section>
 </main>
@@ -110,7 +122,10 @@ const video=document.getElementById('video');
 const subtitle=document.getElementById('subtitle');
 const overlay=document.getElementById('overlay');
 const statusBox=document.getElementById('liveStatus');
+const counterBox=document.getElementById('counter');
 let player=null,segments=[],lastIndex=-1,syncTimer=null,localFile=null,localUrl='';
+let analyzing=false,analysisStart=0,counterTimer=null,analyzedUntil=0,chunkNumber=0;
+const CHUNK=600,MAX_TIME=7200;
 let fontSize=parseInt(localStorage.getItem('walowFont')||'16');
 document.getElementById('apiKey').value=localStorage.getItem('walowGeminiKey')||'';
 function applyFont(){
@@ -121,6 +136,25 @@ localStorage.setItem('walowFont',fontSize);
 }
 function changeFont(step){fontSize+=step;applyFont()}
 applyFont();
+function fmt(sec){
+sec=Math.max(0,Math.floor(sec));
+const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+function updateCounter(state){
+const elapsed=analysisStart?Math.floor((Date.now()-analysisStart)/1000):0;
+counterBox.firstChild.textContent=
+'عداد التحليل: '+state+' | الوقت المنقضي '+fmt(elapsed)+
+' | الجزء '+chunkNumber+' | وصل التحليل إلى '+fmt(analyzedUntil)+
+' من الفيلم | الجمل الجاهزة '+segments.length;
+document.getElementById('bar').style.width=
+Math.min(100,analyzedUntil/MAX_TIME*100)+'%';
+}
+function startCounter(){
+analysisStart=Date.now();
+clearInterval(counterTimer);
+counterTimer=setInterval(()=>{if(analyzing)updateCounter('⏳ جار التحليل')},1000);
+}
 function saveKey(){
 const key=document.getElementById('apiKey').value.trim();
 localStorage.setItem('walowGeminiKey',key);
@@ -166,37 +200,39 @@ if(player&&player.loadVideoById){player.loadVideoById(id)}
 else{
 player=new YT.Player('youtubeBox',{
 videoId:id,playerVars:{autoplay:1,playsinline:1},
-events:{onReady:e=>e.target.playVideo()}
+events:{onReady:e=>{e.target.setVolume(35);e.target.playVideo()}}
 });
 }
-saveHistory('YouTube: '+id);startSync();
+saveHistory('YouTube: '+id);
+localStorage.setItem('walowYoutubeUrl',document.getElementById('youtubeInput').value.trim());
+startSync();
 }
 document.getElementById('fileInput').onchange=e=>{
 localFile=e.target.files[0]||null;
 if(!localFile)return;
 if(localUrl)URL.revokeObjectURL(localUrl);
 localUrl=URL.createObjectURL(localFile);
-const mb=(localFile.size/1048576).toFixed(1);
-statusBox.textContent='📁 اخترت: '+localFile.name+' ('+mb+' MB)';
+statusBox.textContent='📁 اخترت: '+localFile.name+' ('+(localFile.size/1048576).toFixed(1)+' MB)';
 };
 function playFile(){
 if(!localFile){alert('اختر فيديو من ملفاتك أولا');return}
 document.getElementById('youtubeBox').classList.add('hidden');
 if(player&&player.pauseVideo)player.pauseVideo();
-video.src=localUrl;
+video.src=localUrl;video.volume=0.35;
 video.classList.remove('hidden');
 video.currentTime=0;video.play();
 saveHistory(localFile.name);startSync();
 }
-const PROMPT=
-'Analyze this video completely before playback. '+
+function makePrompt(from,to){
+return 'Analyze ONLY the part of this video from second '+from+' to second '+to+'. '+
 'Return ONLY a JSON array, no markdown. Each item: '+
-'{"start":seconds number,"end":seconds number,'+
+'{"start":seconds number in the FULL video timeline,"end":seconds number,'+
 '"speaker":"man" or "woman" or "child",'+
 '"original":"exact spoken sentence",'+
 '"arabic":"natural Arabic translation of the complete sentence"}. '+
-'Include every spoken sentence in order with accurate timing. '+
-'If speaker is unclear choose man.';
+'Include every spoken sentence in that part, in order, with accurate timing. '+
+'If there is no speech in that part return []. If speaker is unclear choose man.';
+}
 async function askGemini(parts){
 const key=getKey();if(!key)throw new Error('لا يوجد مفتاح');
 saveKey();
@@ -213,32 +249,62 @@ const data=await response.json();
 if(!response.ok)throw new Error(data.error?.message||'خطأ من Gemini');
 let text=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'[]';
 text=text.replace(/```json|```/g,'').trim();
-try{
-segments=JSON.parse(text);
-}catch(e){
+let result;
+try{result=JSON.parse(text)}
+catch(e){
 const cut=text.lastIndexOf('},');
 if(cut<0)throw e;
-segments=JSON.parse(text.slice(0,cut+1)+']');
+result=JSON.parse(text.slice(0,cut+1)+']');
+}
+return Array.isArray(result)?result:[];
+}
+function addSegments(newSegments,until){
+const seen=new Set(segments.map(s=>Math.round(s.start)+'|'+s.arabic));
+for(const s of newSegments){
+const k=Math.round(s.start)+'|'+s.arabic;
+if(!seen.has(k)){segments.push(s);seen.add(k)}
 }
 segments.sort((a,b)=>a.start-b.start);
-lastIndex=-1;
+analyzedUntil=Math.max(analyzedUntil,until);
+try{localStorage.setItem('walowSegments',JSON.stringify(segments))}catch(e){}
+updateCounter(analyzing?'⏳ جار التحليل':'✅');
 }
 async function analyzeYoutube(){
 const url=document.getElementById('youtubeInput').value.trim();
 if(!youtubeId()){alert('رابط يوتيوب غير صحيح');return}
+if(analyzing)return;
 const btn=document.getElementById('aiButton');
-btn.disabled=true;btn.textContent='⏳ جار تحليل الفيديو...';
-statusBox.textContent='🤖 الذكاء يشاهد الفيديو قبل التشغيل، انتظر...';
-showArabic('جار التحليل قبل التشغيل...');
+btn.disabled=true;btn.textContent='⏳ جار تحليل أول جزء...';
+segments=[];lastIndex=-1;analyzedUntil=0;chunkNumber=0;analyzing=true;
+startCounter();updateCounter('⏳ جار التحليل');
+showArabic('جار تحليل أول 10 دقائق...');
 try{
-await askGemini([{fileData:{fileUri:url}},{text:PROMPT}]);
-statusBox.textContent='✅ انتهى التحليل: '+segments.length+' جملة. يبدأ التشغيل الآن';
+for(let from=0;from<MAX_TIME;from+=CHUNK){
+chunkNumber++;
+updateCounter('⏳ يحلل من '+fmt(from)+' إلى '+fmt(from+CHUNK));
+const part=await askGemini([
+{fileData:{fileUri:url},
+videoMetadata:{startOffset:from+'s',endOffset:(from+CHUNK)+'s'}},
+{text:makePrompt(from,from+CHUNK)}
+]);
+addSegments(part,from+CHUNK);
+if(from===0){
+statusBox.textContent='▶️ بدأ التشغيل، والتحليل يكمل في الخلفية';
+btn.textContent='🤖 التحليل يعمل في الخلفية...';
 playYoutube();
-}catch(error){
-statusBox.textContent='❌ فشل التحليل: '+error.message;
-showArabic('فشل التحليل، جرّب فيديو عاما قصيرا');
 }
-btn.disabled=false;btn.textContent='🤖 تحليل يوتيوب ثم تشغيل';
+if(part.length===0&&from>0)break;
+}
+analyzing=false;clearInterval(counterTimer);
+updateCounter('✅ انتهى التحليل كاملا');
+statusBox.textContent='✅ انتهى تحليل الفيلم كاملا: '+segments.length+' جملة';
+}catch(error){
+analyzing=false;clearInterval(counterTimer);
+updateCounter('❌ توقف التحليل');
+statusBox.textContent='❌ فشل التحليل: '+error.message;
+if(segments.length)playYoutube();
+}
+btn.disabled=false;btn.textContent='🤖 حلّل وشغّل معا';
 }
 function fileToBase64(file){
 return new Promise((resolve,reject)=>{
@@ -251,24 +317,29 @@ reader.readAsDataURL(file);
 async function analyzeFile(){
 if(!localFile){alert('اختر فيديو من ملفاتك أولا');return}
 if(localFile.size>15*1048576){
-alert('الملف أكبر من 15 ميغابايت. جرّب مقطعا قصيرا أولا، والملفات الكبيرة دفعة لاحقة');
+alert('الملف أكبر من 15 ميغابايت. جرّب مقطعا قصيرا أولا');
 return;
 }
 const btn=document.getElementById('fileButton');
 btn.disabled=true;btn.textContent='⏳ جار رفع ملفك وتحليله...';
-statusBox.textContent='🤖 يرفع ملفك إلى Gemini ويحلله قبل التشغيل، انتظر...';
-showArabic('جار تحليل ملفك قبل التشغيل...');
+segments=[];lastIndex=-1;analyzedUntil=0;chunkNumber=1;analyzing=true;
+startCounter();updateCounter('⏳ يرفع ملفك ويحلله');
+showArabic('جار تحليل ملفك...');
 try{
 const base64=await fileToBase64(localFile);
-await askGemini([
+const part=await askGemini([
 {inlineData:{mimeType:localFile.type||'video/mp4',data:base64}},
-{text:PROMPT}
+{text:makePrompt(0,MAX_TIME)}
 ]);
-statusBox.textContent='✅ انتهى تحليل ملفك: '+segments.length+' جملة. يبدأ التشغيل الآن';
+analyzing=false;clearInterval(counterTimer);
+addSegments(part,part.length?Math.max(...part.map(s=>s.end||0)):0);
+updateCounter('✅ انتهى تحليل ملفك');
+statusBox.textContent='✅ انتهى تحليل ملفك: '+segments.length+' جملة';
 playFile();
 }catch(error){
+analyzing=false;clearInterval(counterTimer);
+updateCounter('❌ توقف التحليل');
 statusBox.textContent='❌ فشل تحليل الملف: '+error.message;
-showArabic('فشل التحليل، جرّب ملفا أصغر');
 }
 btn.disabled=false;btn.textContent='🤖 تحليل ملفي ثم تشغيل';
 }
@@ -282,40 +353,73 @@ clearInterval(syncTimer);
 syncTimer=setInterval(()=>{
 if(!segments.length)return;
 const t=currentTime();
-const index=segments.findIndex(s=>t>=s.start&&t<=s.end+0.4);
+if(t>0)localStorage.setItem('walowTime',Math.floor(t));
+const index=segments.findIndex(s=>t>=s.start&&t<=s.end+0.3);
 if(index>=0&&index!==lastIndex){
 lastIndex=index;
 const seg=segments[index];
 showArabic(seg.arabic);
 const icon=seg.speaker==='woman'?'👩':seg.speaker==='child'?'🧒':'👨';
 statusBox.textContent=icon+' '+seg.original;
-if(document.getElementById('dubCheck').checked)speakSegment(seg);
+if(document.getElementById('dubCheck').checked){
+if(t-seg.start<=1.2)speakSegment(seg);
 }
-},250);
+}
+},200);
+}
+function pickVoice(speaker){
+const voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('ar'));
+if(!voices.length)return null;
+const female=voices.find(v=>/female|woman|salma|amira|layla|zira|hoda/i.test(v.name));
+const male=voices.find(v=>/male|man|hamed|majed|naayf|shakir/i.test(v.name));
+if(speaker==='man')return male||voices[0];
+return female||voices[voices.length-1];
+}
+function speakText(text,speaker,duration){
+speechSynthesis.cancel();
+const utter=new SpeechSynthesisUtterance(text);
+utter.lang='ar-SA';
+let rate=parseFloat(document.getElementById('rateSelect').value);
+if(duration&&duration>0){
+const needed=text.length/(duration*13);
+rate=Math.max(1.0,Math.min(1.9,needed));
+}
+if(speaker==='woman'){utter.pitch=1.35;utter.rate=rate}
+else if(speaker==='child'){utter.pitch=1.9;utter.rate=rate+0.08}
+else{utter.pitch=0.55;utter.rate=rate}
+const voice=pickVoice(speaker);
+if(voice)utter.voice=voice;
+speechSynthesis.speak(utter);
 }
 function speakSegment(seg){
-speechSynthesis.cancel();
-const utter=new SpeechSynthesisUtterance(seg.arabic);
-utter.lang='ar-SA';
-const baseRate=parseFloat(document.getElementById('rateSelect').value);
-if(seg.speaker==='woman'){utter.pitch=1.25;utter.rate=baseRate}
-else if(seg.speaker==='child'){utter.pitch=1.8;utter.rate=baseRate+0.1}
-else{utter.pitch=0.65;utter.rate=baseRate}
-const voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('ar'));
-if(voices.length){
-const female=voices.find(v=>/female|woman|salma|amira|layla|zira/i.test(v.name));
-const male=voices.find(v=>/male|man|hamed|majed|naayf/i.test(v.name));
-utter.voice=seg.speaker==='man'?(male||voices[0]):(female||voices[voices.length-1]);
+speakText(seg.arabic,seg.speaker,(seg.end-seg.start)||0);
 }
-speechSynthesis.speak(utter);
+function testVoice(speaker){
+const text=speaker==='woman'?'أنا صوت المرأة في الدبلجة':
+speaker==='child'?'أنا صوت الطفل في الدبلجة':'أنا صوت الرجل في الدبلجة';
+speakText(text,speaker,0);
 }
 function showSegments(){
 if(!segments.length){alert('لا يوجد تحليل بعد');return}
-alert(segments.map(s=>Math.round(s.start)+'ث | '+s.speaker+' | '+s.arabic).join('\n'));
+alert(segments.map(s=>fmt(s.start)+' | '+s.speaker+' | '+s.arabic).join('\n'));
 }
 function stopSpeak(){speechSynthesis.cancel()}
 speechSynthesis.getVoices();
 renderHistory();
+(function restoreState(){
+const savedUrl=localStorage.getItem('walowYoutubeUrl');
+const savedSegments=localStorage.getItem('walowSegments');
+if(savedUrl)document.getElementById('youtubeInput').value=savedUrl;
+if(savedSegments){
+try{
+segments=JSON.parse(savedSegments);
+analyzedUntil=segments.length?Math.max(...segments.map(s=>s.end||0)):0;
+updateCounter('✅ تحليل مسترجع');
+statusBox.textContent='✅ استرجعنا رابطك وتحليلك: '+segments.length+' جملة. اضغط تشغيل فقط';
+showArabic('التحليل جاهز، اضغط تشغيل فقط');
+}catch(e){}
+}
+})();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 </script>
 </body>
